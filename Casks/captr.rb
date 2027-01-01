@@ -1,6 +1,6 @@
 cask "captr" do
-  version "0.3.0"
-  sha256 "d41f5c415271a75bf735899a8d6c4bb99765c79e44a0a9e9d46c5410b0db0a72"
+  version "0.3.1"
+  sha256 "564d68803758cf97394a8024ebef695bf15ddae25bee45581edc9c0c48c3a165"
 
   url "https://github.com/millwrights/captr/releases/download/v#{version}/Captr-v#{version}.zip"
   name "Captr"
