@@ -1,7 +1,7 @@
 # Captr — build a macOS .app bundle with clang (no Xcode project required).
 
 APP        := Captr
-VERSION    := 0.3.0
+VERSION    := 0.3.1
 BUNDLE     := build/$(APP).app
 CONTENTS   := $(BUNDLE)/Contents
 BINDIR     := $(CONTENTS)/MacOS
@@ -51,7 +51,10 @@ $(BIN): $(SRC) Resources/Info.plist
 	@for lproj in Resources/*.lproj; do \
 		[ -d "$$lproj" ] && cp -R "$$lproj" "$(RESDIR)/" || true; \
 	done
-	@codesign --force --timestamp=none --identifier com.millwrights.captr \
+	@# Hardened runtime (--options runtime) blocks code injection (DYLD_* env
+	@# vars, unsigned dylibs, debugger attach) in every build, including the
+	@# zips `make release` ships.
+	@codesign --force --timestamp=none --options runtime --identifier com.millwrights.captr \
 		--sign "$(SIGN_IDENTITY)" $(BUNDLE) \
 		&& echo "  signed with: $(SIGN_IDENTITY)" \
 		|| echo "  ⚠ codesign FAILED for '$(SIGN_IDENTITY)' — Screen Recording permission will NOT persist. Run scripts/dev-cert.sh"

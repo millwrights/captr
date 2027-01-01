@@ -177,6 +177,33 @@ static void testClipboardHistory(void) {
     CGImageRelease(img);
 }
 
+static void testSaveNeverOverwrites(void) {
+    fprintf(stderr, "CPExporter save:\n");
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                     [NSString stringWithFormat:@"cptests-%@", [NSUUID UUID].UUIDString]];
+    CGImageRef img = makeQuadrantImage();
+    NSFileManager *fm = [NSFileManager defaultManager];
+
+    // Pre-create the name the next save would use, as if saved this second.
+    NSString *taken = [dir stringByAppendingPathComponent:CPScreenshotFileName([NSDate date], @"png")];
+    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+    [@"keep me" writeToFile:taken atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+
+    NSError *err = nil;
+    NSURL *a = [CPExporter saveImage:img toDirectory:dir format:@"png" error:&err];
+    NSURL *b = [CPExporter saveImage:img toDirectory:dir format:@"png" error:&err];
+    CHECK(a && b, "saves succeed");
+    CHECK(a && b && ![a isEqual:b], "back-to-back saves get distinct files");
+    NSString *kept = [NSString stringWithContentsOfFile:taken encoding:NSUTF8StringEncoding error:NULL];
+    CHECK([kept isEqualToString:@"keep me"], "an existing file is never overwritten");
+    CHECK(![a.path isEqualToString:taken] && ![b.path isEqualToString:taken],
+          "a taken name is skipped (\"… (2).png\")");
+    CHECK([fm fileExistsAtPath:a.path] && [fm fileExistsAtPath:b.path], "both files exist on disk");
+
+    [fm removeItemAtPath:dir error:NULL];
+    CGImageRelease(img);
+}
+
 int main(int argc, const char *argv[]) {
     (void)argc; (void)argv;
     @autoreleasepool {
@@ -187,6 +214,7 @@ int main(int argc, const char *argv[]) {
         testExportOrientation();
         testUndoManager();
         testClipboardHistory();
+        testSaveNeverOverwrites();
         if (gFailures == 0) { fprintf(stderr, "\nAll tests passed.\n"); return 0; }
         fprintf(stderr, "\n%d test(s) failed.\n", gFailures);
         return 1;

@@ -56,12 +56,28 @@ NSString *CPScreenshotFileName(NSDate *date, NSString *extension) {
     [fm createDirectoryAtPath:directory withIntermediateDirectories:YES
                    attributes:nil error:NULL];
 
+    // Never replace an existing file: two captures in the same second get
+    // "… (2).png", "… (3).png". WithoutOverwriting creates the file exclusively
+    // (O_EXCL), so it also won't follow a symlink planted at the target path.
     NSString *name = CPScreenshotFileName([NSDate date], ext);
-    NSURL *url = [NSURL fileURLWithPath:[directory stringByAppendingPathComponent:name]];
-    if (![data writeToURL:url options:NSDataWritingAtomic error:error]) {
-        return nil;
+    NSString *stem = [name stringByDeletingPathExtension];
+    for (NSUInteger n = 1; n <= 100; n++) {
+        NSString *candidate = (n == 1) ? name
+            : [NSString stringWithFormat:@"%@ (%lu).%@", stem, (unsigned long)n, ext];
+        NSURL *url = [NSURL fileURLWithPath:[directory stringByAppendingPathComponent:candidate]];
+        NSError *writeErr = nil;
+        if ([data writeToURL:url options:NSDataWritingWithoutOverwriting error:&writeErr]) {
+            return url;
+        }
+        if (!([writeErr.domain isEqualToString:NSCocoaErrorDomain] &&
+              writeErr.code == NSFileWriteFileExistsError)) {
+            if (error) *error = writeErr;
+            return nil;
+        }
     }
-    return url;
+    if (error) *error = [NSError errorWithDomain:@"Captr" code:3
+        userInfo:@{ NSLocalizedDescriptionKey: @"Too many screenshots with the same name." }];
+    return nil;
 }
 
 @end

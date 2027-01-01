@@ -95,11 +95,17 @@
 - (NSImage *)blurredImage {
     if (_blurredImage) return _blurredImage;
     CIImage *ci = [[CIImage alloc] initWithData:[self.baseImage TIFFRepresentation]];
+    // Blur is used to hide sensitive text, so it must be strong enough that
+    // text stays unreadable: ~12 canvas points, converted to image pixels (the
+    // filter works in pixels, so a fixed radius was half as strong on Retina).
+    // Clamp first so edges near the image border blur instead of fading out.
+    CGFloat pixelsPerPoint = self.bounds.size.width > 0
+        ? self.imagePixelSize.width / self.bounds.size.width : 1.0;
     CIFilter *blur = [CIFilter filterWithName:@"CIGaussianBlur"];
-    [blur setValue:ci forKey:kCIInputImageKey];
-    [blur setValue:@8.0 forKey:kCIInputRadiusKey];
+    [blur setValue:[ci imageByClampingToExtent] forKey:kCIInputImageKey];
+    [blur setValue:@(12.0 * MAX(pixelsPerPoint, 1.0)) forKey:kCIInputRadiusKey];
     CIImage *out = blur.outputImage;
-    NSRect extent = ci.extent; // clamp to original extent (blur grows it)
+    NSRect extent = ci.extent; // crop back to the original (clamped output is infinite)
     NSCIImageRep *rep = [NSCIImageRep imageRepWithCIImage:[out imageByCroppingToRect:extent]];
     NSImage *img = [[NSImage alloc] initWithSize:self.bounds.size];
     [img addRepresentation:rep];

@@ -288,9 +288,18 @@ static const NSInteger kBarToolCount = 12;
     CGImageRelease(img);
     if (url) {
         NSLog(@"[Captr] Saved %@", url.path);
+        // Hand the file over: full path on the clipboard, file selected in Finder.
+        NSPasteboard *pb = [NSPasteboard generalPasteboard];
+        [pb clearContents];
+        [pb setString:url.path forType:NSPasteboardTypeString];
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
         [self.window performClose:nil];   // save is a "done" action — close the editor
     } else {
         NSLog(@"[Captr] Editor save failed: %@", err.localizedDescription);
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = @"Couldn't save the screenshot";
+        alert.informativeText = err.localizedDescription ?: @"Check the save folder in Settings.";
+        [alert beginSheetModalForWindow:self.window completionHandler:nil];
     }
 }
 

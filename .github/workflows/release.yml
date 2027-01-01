@@ -19,23 +19,31 @@ jobs:
     runs-on: macos-14
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.tag }}
 
       - name: Build (make)
         run: make
 
+      # The tag reaches the shell through an env var, never by ${{ }} expansion
+      # inside the script, so a crafted tag can't inject shell commands.
       - name: Zip app bundle
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          ditto -c -k --keepParent "build/Captr.app" "Captr-${{ inputs.tag }}.zip"
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "::error::tag must look like v1.2.3"; exit 1 ;;
+          esac
+          ditto -c -k --keepParent "build/Captr.app" "Captr-$TAG.zip"
 
       # NOTE: Code-signing and notarization are not performed here yet.
       # Once an Apple Developer ID is available, add the required secrets
       # (signing certificate, APPLE_ID, APP_PASSWORD, TEAM_ID) and a
       # signing/notarization step before the release is published.
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ inputs.tag }}
           files: Captr-${{ inputs.tag }}.zip
